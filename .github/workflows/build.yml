@@ -17,8 +17,11 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Accept Android SDK licenses
+        run: |
+          export ANDROID_HOME="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
+          yes | "$ANDROID_HOME"/cmdline-tools/latest/bin/sdkmanager --licenses > /dev/null || true
 
       - name: Set up Gradle 8.9
         uses: gradle/actions/setup-gradle@v4
@@ -34,7 +37,7 @@ jobs:
           rm -rf "$RUNNER_TEMP/src" && mkdir -p "$RUNNER_TEMP/src"
           unzip -q -o "$ZIP" -d "$RUNNER_TEMP/src"
 
-          SETTINGS=$(find "$RUNNER_TEMP/src" \( -name "settings.gradle.kts" -o -name "settings.gradle" \) -not -path "*/node_modules/*" | head -n 1)
+          SETTINGS=$(find "$RUNNER_TEMP/src" \( -name "settings.gradle.kts" -o -name "settings.gradle" \) | head -n 1)
           if [ -z "$SETTINGS" ]; then echo "settings.gradle not found in zip"; exit 1; fi
 
           PROJECT_DIR=$(dirname "$SETTINGS")
@@ -44,6 +47,7 @@ jobs:
       - name: Build debug APK
         working-directory: ${{ env.PROJECT_DIR }}
         run: |
+          echo "sdk.dir=$ANDROID_HOME" > local.properties
           if [ -f ./gradlew ]; then
             chmod +x ./gradlew
             ./gradlew assembleDebug --stacktrace
